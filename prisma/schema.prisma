@@ -1,23 +1,22 @@
-// UniVerse — College Discovery Platform
-// Learn more: https://pris.ly/d/prisma-schema
-
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url = env("DATABASE_URL")
 }
 
 model College {
   id              Int          @id @default(autoincrement())
+  shortName       String?
+  family          String?
   name            String
   location        String
   state           String
   type            String       // "private" | "government"
-  fees            Int
-  rating          Float
+  fees            Int?
+  rating          Float?
   overview        String       @db.Text
   establishedYear Int
   nirfRanking     Int?
@@ -38,13 +37,15 @@ model Course {
   id          Int      @id @default(autoincrement())
   collegeId   Int
   name        String
-  duration    String
-  fees        Int
+  duration    String   // "4 years"
+  fees        Int?
   eligibility String
-  seats       Int
+  seats       Int?
 
   college     College  @relation(fields: [collegeId], references: [id])
   cutoffs     Cutoff[]
+
+  @@index([collegeId])
 }
 
 model Placement {
@@ -53,7 +54,7 @@ model Placement {
   averagePackage       Float
   highestPackage       Float
   placementPercentage  Float
-  topRecruiters        String[]
+  topRecruiters        String[] // array of company names
 
   college              College  @relation(fields: [collegeId], references: [id])
 }
@@ -72,22 +73,24 @@ model Review {
 }
 
 model User {
-  id                Int                @id @default(autoincrement())
-  name              String
-  email             String             @unique
-  password          String
-  createdAt         DateTime           @default(now())
+  id               Int              @id @default(autoincrement())
+  name             String
+  email            String           @unique
+  password         String
+  createdAt        DateTime         @default(now())
 
-  reviews           Review[]
-  savedColleges     SavedCollege[]
-  comparisons       Comparison[]
+  reviews          Review[]
+  savedColleges    SavedCollege[]
+  comparisons      Comparison[]
   predictorSessions PredictorSession[]
-  questions         Question[]
-  answers           Answer[]
+  questions        Question[]
+  answers          Answer[]
+  sessions         AuthSession[]
 }
 
 model SavedCollege {
   id        Int     @id @default(autoincrement())
+  note      String  @default("")
   userId    Int
   collegeId Int
 
@@ -100,10 +103,15 @@ model SavedCollege {
 model Comparison {
   id        Int              @id @default(autoincrement())
   userId    Int
+  course    String?
+  living    Int              @default(10000)
+  selection String?
   createdAt DateTime         @default(now())
 
   user      User             @relation(fields: [userId], references: [id])
   colleges  ComparisonItem[]
+
+  @@unique([userId, selection])
 }
 
 model ComparisonItem {
@@ -116,41 +124,56 @@ model ComparisonItem {
 }
 
 model Exam {
-  id             Int       @id @default(autoincrement())
+  id             Int      @id @default(autoincrement())
   name           String
   conductingBody String
   examDate       DateTime?
   eligibility    String
-  syllabus       String    @db.Text
+  syllabus       String   @db.Text
 
   cutoffs        Cutoff[]
 }
 
 model Cutoff {
-  id          Int     @id @default(autoincrement())
-  collegeId   Int
-  courseId    Int
-  examId      Int
-  category    String  // "General" | "OBC" | "SC" | "ST"
-  openingRank Int
-  closingRank Int
-  year        Int
+  id             Int     @id @default(autoincrement())
+  collegeId      Int
+  courseId       Int
+  examId         Int
+  category       String  // OPEN | OBC-NCL | EWS | SC | ST
+  openingRank    Int
+  closingRank    Int
+  year           Int
 
-  college     College @relation(fields: [collegeId], references: [id])
-  course      Course  @relation(fields: [courseId], references: [id])
-  exam        Exam    @relation(fields: [examId], references: [id])
+  college        College @relation(fields: [collegeId], references: [id])
+  course         Course  @relation(fields: [courseId], references: [id])
+  exam           Exam    @relation(fields: [examId], references: [id])
+
+  @@index([examId, category, year])
+  @@index([courseId, category, year])
+  @@index([collegeId, year])
 }
 
 model PredictorSession {
-  id                  Int      @id @default(autoincrement())
-  userId              Int?
-  exam                String
-  rank                Int
-  category            String
-  recommendedColleges Json
-  createdAt           DateTime @default(now())
+  id                   Int      @id @default(autoincrement())
+  userId               Int?
+  exam                 String
+  rank                 Int
+  category             String
+  recommendedColleges  Json     // store array of {collegeId, courseName, closingRank}
+  createdAt            DateTime @default(now())
 
-  user                User?    @relation(fields: [userId], references: [id])
+  user                 User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model AuthSession {
+  tokenHash String   @id
+  userId    Int
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expiresAt])
 }
 
 model Question {
