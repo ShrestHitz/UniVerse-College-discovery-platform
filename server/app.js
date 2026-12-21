@@ -12,7 +12,7 @@ const request = z.object({
   course: z.string().trim().max(180).default(""),
 });
 
-export function createApp(db, { origin, production = false, dev = false } = {}) {
+export function createApp(db, { origin, production = false, dev = false, guestOnly = false } = {}) {
   const app = express();
   app.disable("x-powered-by");
   app.use(
@@ -58,7 +58,14 @@ export function createApp(db, { origin, production = false, dev = false } = {}) 
     await db.query('SELECT "shortName" FROM "College" LIMIT 1');
     res.json({ status: "ok" });
   });
-  accounts(api, db, production);
+  if (guestOnly) {
+    api.get("/me", (req, res) => res.json({ user: null, saved: [], history: [], comparisons: [] }));
+    api.post(["/login", "/register"], (req, res) =>
+      res.status(503).json({ error: "Accounts require a database. You can explore and save colleges on this device." }),
+    );
+  } else {
+    accounts(api, db, production);
+  }
   api.get("/colleges", async (req, res) => {
     const result = await db.query(`SELECT c.id, c.name, COALESCE(c."shortName", c.name) AS "shortName",
       c.family, c.location, c.state, c.fees, c.overview, c."establishedYear", c."nirfRanking",

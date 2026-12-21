@@ -49,6 +49,12 @@ npm start
 
 Deploy migrations and seed once per database. The Prisma commands and explicit seed use `DATABASE_URL`. To use that database during development, set `DB_MODE=postgres`. The API uses the same schema with the pg driver. The production server serves only the compiled `dist` folder and API. Use `GET /api/health` as the readiness probe. Request limits run per process.
 
+### Vercel
+
+Vercel builds the Vite client and serves the Express API as a Node.js function. The repository configuration sets the build command, output directory and client-side route fallback.
+
+Set `DATABASE_URL` in the relevant Vercel environments to enable accounts, synced notes, saved comparisons and prediction history. Run `npm run db:migrate` and `npm run db:seed` against an initialized UniVerse database before deploying. Without a database URL, the deployment uses the bundled catalogue for browsing and prediction. Bookmarks and notes remain in browser storage in this mode.
+
 ## Verification
 
 `npm test` runs the HTTP and recommendation tests on a fresh in-memory PostgreSQL instance. `npm run db:validate` checks the schema. `npm run build` type-checks and bundles the client. [CI](.github/workflows/check.yml) also deploys the migrations and seed against PostgreSQL.
